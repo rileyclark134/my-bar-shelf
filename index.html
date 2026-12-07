@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Bar Shelf Club</title>
-<meta name="apple-mobile-web-app-title" content="Bar Shelf">
+<title>My Bar Shelf</title>
+<meta name="apple-mobile-web-app-title" content="My Bar Shelf">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Source+Sans+3:wght@400;600;700&display=swap">
 <style>
 :root{--bg:#e9ede6;--card:#fbfcf8;--ink:#1f2a24;--mute:#586660;--line:#c5cdc2;--accent:#7a2638;--on:#fff8ee;--brass:#a97812;--wood:#8a6240;color-scheme:light;
@@ -60,6 +60,7 @@ label.check{display:flex;gap:10px;align-items:flex-start;font-weight:400}
 .last{margin-top:4px;font-size:.9rem;display:grid;gap:2px}
 .last .stars{font-size:.85rem;letter-spacing:1px}
 .q{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--mute);font-style:italic}
+.ok{font-weight:600}
 .post{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:12px 14px;display:grid;gap:4px}
 .rate{border-top:1px solid var(--line);padding-top:10px}
 .auth{max-width:420px;margin:8px auto 0}
@@ -69,7 +70,7 @@ section{margin-bottom:28px}
 </head>
 <body>
 <main>
-<header><h1>Bar Shelf Club</h1><button class="primary add" id="add" aria-label="Add a drink" title="Add a drink" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3h13l-1.7 16.3a2 2 0 0 1-2 1.7H9.2a2 2 0 0 1-2-1.7z" fill="currentColor" fill-opacity=".18" stroke-width="1.6"/><path d="M12 8.6v7.2M8.4 12.2h7.2" stroke-width="2.2"/></svg></button></header>
+<header><h1>My Bar Shelf</h1><button class="primary add" id="add" aria-label="Add a drink" title="Add a drink" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3h13l-1.7 16.3a2 2 0 0 1-2 1.7H9.2a2 2 0 0 1-2-1.7z" fill="currentColor" fill-opacity=".18" stroke-width="1.6"/><path d="M12 8.6v7.2M8.4 12.2h7.2" stroke-width="2.2"/></svg></button></header>
 <div id="note" role="status"></div>
 <div id="view"><div class="empty">Loading…</div></div>
 </main>
@@ -104,6 +105,7 @@ function makeLive(){
     async signUp(email,password,name){const r=await sb.auth.signUp({email,password,options:{data:{display_name:name,age_confirmed:true}}});if(r.error)throw r.error;return{signedIn:!!r.data.session}},
     async signIn(email,password){ok(await sb.auth.signInWithPassword({email,password}))},
     async signOut(){await sb.auth.signOut()},
+    async updatePassword(p){ok(await sb.auth.updateUser({password:p}))},
     async profile(){return ok(await sb.from("profiles").select("display_name").eq("id",uid).single())},
     async setName(n){ok(await sb.from("profiles").update({display_name:n}).eq("id",uid))},
     async drinks({q,cat}){
@@ -144,7 +146,7 @@ function makePreview(){
   seed("Sample Rye","Whiskey","Sample Distillery","Rye",45,[["jo",4,"Spicy, warm finish.",50]]);
   seed("Sample Pinot Noir","Wine","Sample Cellars","Pinot Noir",13,[["sam",3,"Fine with dinner.",70],["jo",2,"",2]]);
   const st=d=>{const rs=R.filter(r=>r.drink_id===d.id);return{...d,avg_stars:rs.length?rs.reduce((a,r)=>a+r.stars,0)/rs.length:0,rating_count:rs.length}};
-  return{live:false,session:async()=>({id:ME}),onAuth(){},profile:async()=>({display_name:"You"}),setName:async n=>{names.me=n},signOut:async()=>{},
+  return{live:false,session:async()=>({id:ME}),onAuth(){},profile:async()=>({display_name:"You"}),setName:async n=>{names.me=n},signOut:async()=>{},updatePassword:async()=>{},
     drinks:async({q,cat})=>{const s=(q||"").toLowerCase();return D.filter(d=>(!cat||d.category===cat)&&(!s||[d.name,d.brand,d.style].join(" ").toLowerCase().includes(s))).map(st)},
     similar:async n=>D.filter(d=>d.name.toLowerCase().includes(n.trim().toLowerCase())).slice(0,6).map(st),
     stats:async i=>st(D.find(d=>d.id===i)),
@@ -180,8 +182,8 @@ async function afterAuth(){
 
 // ---------- screens ----------
 function render(){
-  const signed=!!me;
-  $("#tabs").hidden=!signed; $("#add").hidden=!signed;
+  const signed=!!me, showApp=signed;
+  $("#tabs").hidden=!showApp; $("#add").hidden=!showApp;
   $("#tabs").innerHTML=[["discover","Discover"],["mine","My ratings"],["want","Want to try"],["settings","Settings"]].map(([k,l])=>`<button data-tab="${k}" aria-current="${(tab==="updates"?"settings":tab)===k}">${l}</button>`).join("");
   if(!signed) return renderAuth();
   ({discover:renderDiscover,mine:renderMine,want:renderWant,settings:renderSettings,updates:renderUpdates})[tab]();
@@ -272,10 +274,21 @@ function renderSettings(){
   <section class="stack"><h2>Your nickname</h2>
   <div class="row"><input id="s-name" maxlength="30" value="${esc(myName)}" aria-label="Nickname" style="flex:1"><button id="s-save">Save</button></div>
   <span class="meta">Other members see this beside your ratings.</span></section>
+  <section class="stack"><h2>Password</h2><form id="pf" class="stack" novalidate>
+  <label>New password<input id="pw1" type="password" autocomplete="new-password" placeholder="At least 8 characters"></label>
+  <label>Type it again<input id="pw2" type="password" autocomplete="new-password"></label>
+  <div class="err" role="alert"></div><div class="row"><button type="submit">Change password</button></div></form></section>
   <section class="stack"><h2>Your data</h2><div class="row"><button data-file="json">Back up my ratings</button><button data-file="csv">Download as spreadsheet</button><button id="s-import">Import from my old shelf</button></div>
   <span class="meta">Importing adds each drink from a backup made in the personal Bar Shelf app. Your stars and notes become your ratings here, and anything on its want list is added to yours.</span></section>
   <section class="stack"><h2>Account</h2><div class="row"><button id="s-out">Sign out</button></div>
   <span class="meta">To remove your account or any rating you posted, contact the person who runs this club.</span></section>`;
+  $("#pf").onsubmit=async e=>{
+    e.preventDefault(); const p=$("#pw1").value, err=$("#pf .err"), btn=$("#pf [type=submit]"); err.textContent="";
+    if(p.length<8) return err.textContent="Use a password of at least 8 characters.";
+    if(p!==$("#pw2").value) return err.textContent="The two passwords don't match.";
+    try{btn.disabled=true;await api.updatePassword(p);$("#pw1").value="";$("#pw2").value="";note("Your password has been changed.")}catch(x){err.textContent=msg(x)}
+    btn.disabled=false;
+  };
   $("#s-updates").onclick=()=>{tab="updates";note("");render()};
   $("#s-save").onclick=async()=>{const n=$("#s-name").value.trim();if(!n)return note("Enter a nickname.");try{await api.setName(n);myName=n;note("Nickname saved.")}catch(e){note(msg(e))}};
   $("#s-out").onclick=async()=>{await api.signOut();if(!api.live){note("Sign-out only works once you go live.")}};
